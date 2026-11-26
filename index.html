@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stratus</title>
+<meta name="description" content="Connect two ideas, one link at a time. Three connections a day, one minute each.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* One visual world, single theme by choice: a sky you climb through. The canvas paints everything:
+   sky, and one huge flowing cloud per idea. The current idea's cloud fills the screen centre, the
+   controls sit inside it, and the day's score rides on the right. */
+:root {
+  --sky: #8fd0f7;
+  --ink: #17324d;
+  --muted: #5d7890;
+  --rule: #d5e3ef;
+  --line: #2f86d6;
+  --sun: #e39400;
+  --stop: #c93a32;
+  --script: "Pacifico", "Brush Script MT", cursive;
+  --body: "Nunito", "Trebuchet MS", "Helvetica Neue", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--sky); color: var(--ink); font-family: var(--body); font-weight: 600; font-size: 16px; line-height: 1.4; }
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.stage { position: fixed; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none; }
+@media (min-width: 760px) { .stage { padding-right: 182px; } }
+.panel { pointer-events: auto; width: min(74vw, 520px); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.panel.pop { animation: fadein .7s ease .55s both; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .panel.pop { animation: none; } }
+.logo { font-family: var(--script); font-size: clamp(54px, 13vw, 120px); line-height: 1.15; color: var(--line); }
+.begin { font-size: 18px; letter-spacing: .14em; padding: 14px 30px; }
+.name { margin: 0; font-weight: 900; font-size: clamp(26px, 5vw, 44px); line-height: 1.1; overflow-wrap: anywhere; }
+.name.reached { color: var(--sun); }
+.name.missed { color: var(--stop); }
+.why { margin: 0; font-size: 16px; line-height: 1.35; max-width: 40ch; text-wrap: balance; }
+
+.panel form { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 100%; }
+input[type="text"] { flex: 1 1 180px; min-width: 0; font: inherit; color: var(--ink); background: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 9px 16px; text-align: center; }
+button { font: inherit; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; font-size: 14px; padding: 9px 18px; border: 2px solid var(--ink); border-radius: 999px; cursor: pointer; background: var(--ink); color: #fff; }
+button.ghost { background: #fff; color: var(--ink); }
+button.small { font-size: 12px; padding: 6px 12px; }
+button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.status { margin: 0; font-size: 14px; color: var(--muted); }
+.status:empty { display: none; }
+.status.bad { color: var(--stop); }
+.status.busy::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--line); margin-right: 8px; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .status.busy::before { animation: none; } }
+
+.top { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height: 1.1; margin: 0; color: #fff; text-shadow: 0 2px 10px rgba(23, 50, 77, .45); }
+.chip { background: #fff; border-radius: 999px; padding: 6px 16px; font-weight: 900; box-shadow: 0 6px 14px rgba(23, 50, 77, .18); overflow-wrap: anywhere; color: var(--line); min-width: 0; }
+
+/* Score: right side on wide screens, a strip under the top bar on phones */
+.score { position: fixed; z-index: 2; right: 16px; top: 50%; transform: translateY(-50%); width: 158px; background: #fff; border-radius: 26px; padding: 16px 16px 14px; box-shadow: 0 10px 24px rgba(23, 50, 77, .2); display: flex; flex-direction: column; gap: 10px; font-variant-numeric: tabular-nums; }
+.timer { font-weight: 900; font-size: 44px; line-height: 1; text-align: center; }
+.timer.low { color: var(--stop); }
+.rounds { list-style: none; margin: 0; padding: 10px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; }
+.rounds li { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-weight: 800; }
+.rounds li b { font-weight: 900; color: var(--ink); }
+.rounds li.on { color: var(--line); }
+.rounds li.on b { color: var(--line); }
+.rounds li.miss b { color: var(--stop); }
+.sum { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; }
+.sum b { font-weight: 900; font-size: 30px; line-height: 1; }
+@media (max-width: 759px) {
+  .score { top: 58px; left: 12px; right: 12px; width: auto; transform: none; flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 16px; border-radius: 999px; }
+  .timer { font-size: 24px; }
+  .rounds { flex-direction: row; gap: 10px; padding: 0; border: 0; font-size: 14px; }
+  .rounds li { gap: 4px; }
+  .rounds li span { display: none; }
+  .sum { gap: 8px; }
+  .sum b { font-size: 22px; }
+}
+
+/* The chain so far: little clouds, first idea at the top. Left column on wide screens, a row along the bottom otherwise. */
+.chain { position: fixed; z-index: 2; list-style: none; margin: 0; padding: 14px 4px 4px; left: 12px; right: 12px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 10px; max-height: 30%; overflow: hidden; }
+.mini { position: relative; background: #fff; border-radius: 999px; padding: 5px 14px; font-weight: 800; font-size: 13px; line-height: 1.2; max-width: 150px; text-align: center; overflow-wrap: anywhere; filter: drop-shadow(0 5px 8px rgba(23, 50, 77, .22)); animation: bob 5s ease-in-out infinite alternate; }
+.mini::before, .mini::after { content: ""; position: absolute; z-index: -1; background: #fff; border-radius: 50%; }
+.mini::before { width: 24px; height: 24px; left: 14%; top: -9px; }
+.mini::after { width: 17px; height: 17px; right: 18%; top: -6px; }
+.mini.now { color: var(--line); }
+@keyframes bob { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .mini { animation: none; } }
+@media (min-width: 1000px) {
+  .chain { left: 16px; right: auto; top: 70px; bottom: 16px; width: 150px; max-height: none; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: 18px; }
+  .stage { padding-left: 176px; }
+}
+.recap { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.recap li { display: flex; justify-content: space-between; gap: 12px; text-align: left; }
+.recap b { font-weight: 900; white-space: nowrap; }
+.recap b.miss { color: var(--stop); }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div class="top" id="top" hidden>
+  <h1>Stratus</h1>
+  <div class="chip" id="goal"></div>
+</div>
+
+<aside class="score" id="score" aria-label="Today's score" hidden>
+  <div class="timer" id="timer" role="timer">1:00</div>
+  <ol class="rounds" id="rounds"></ol>
+  <div class="sum"><span>Score</span><b id="total">0</b></div>
+</aside>
+
+<main class="stage"><div class="panel" id="panel"></div></main>
+
+<ol class="chain" id="chain" aria-label="Your chain so far" hidden></ol>
+
+<script>
+(function () {
+  "use strict";
+
+  var POOL = [
+    ["Gandhi", "Photoelectric effect"], ["Cleopatra", "Wi-Fi"], ["Honeybees", "Apollo 11"],
+    ["Tetris", "Roman Empire"], ["Shakespeare", "Black holes"], ["Mount Everest", "Jazz"],
+    ["Samurai", "Penicillin"], ["Vincent van Gogh", "The Internet"], ["Chess", "Volcanoes"],
+    ["Dinosaurs", "Printing press"], ["Pizza", "Submarines"], ["Mozart", "Bitcoin"],
+    ["Great Wall of China", "Coffee"], ["Vikings", "Bluetooth"], ["Leonardo da Vinci", "Helicopters"],
+    ["Chocolate", "Pyramids"], ["Titanic", "Radio"], ["Marie Curie", "Hollywood"],
+    ["Kangaroos", "Skyscrapers"], ["Olympics", "DNA"], ["Napoleon", "Canned food"],
+    ["Pirates", "Parliament"], ["Sahara", "Glass"], ["Beethoven", "Compact disc"],
+    ["Bicycles", "Wright brothers"], ["Tea", "American Revolution"], ["Isaac Newton", "Cats"],
+    ["Lighthouses", "Lasers"], ["Sushi", "Railways"], ["Penguins", "Linux"],
+    ["Tulips", "Stock market"], ["Amazon rainforest", "Rubber tires"], ["Morse code", "Emoji"],
+    ["Galileo", "Sunglasses"], ["Stonehenge", "Calendar"], ["Silk Road", "Spaghetti"],
+    ["Ice age", "Refrigerator"], ["Charles Darwin", "Earthquakes"], ["Sherlock Holmes", "Fingerprints"],
+    ["Hot air balloons", "Sheep"], ["Typewriter", "Piano"], ["Coral reefs", "Sunscreen"],
+    ["Aztecs", "Chewing gum"], ["Lightning", "Kites"], ["Salt", "Salary"]
+  ];
+  var SPACE_AT = 30;         // sky units at which you reach space
+  var LIFT = 2.5;            // sky units gained per accepted link, across the whole day
+  var ROUND_MS = 60000;      // one minute per connection
+  var STEP_POINTS = 100;     // each step, accepted or rejected, costs this much
+  var TIMEOUT_POINTS = 1000; // what a timed-out connection adds to the score
+  var STORE = "stratus-day-v2";
+
+  var day;        // { key, pairs:[3], round, results:[n | "x" | null], prior:[labels], priorNotes:[], priorLinks }
+  var state;      // current connection: { screen, start, end, nodes, links:[{reason}], misses:[{name}], done, timedOut }
+  var timeLeft = ROUND_MS, lastTick = 0;
+  var judgeState = "connecting"; // connecting | ready | missing
+  var busy = false;
+  var statusMsg = { text: "", kind: "" };
+  var shownKey = "";
+
+  function fresh(start, end, screen) {
+    return { screen: screen || "game", start: start, end: end, nodes: [start], links: [], misses: [], done: false, timedOut: false };
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function norm(s) { return String(s).toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, " ").trim(); }
+  function steps(s) { return s.links.length + s.misses.length; }
+  function stepsText(n) { return n + (n === 1 ? " step" : " steps"); }
+
+  // ---------- The day: three connections, the same for everyone on a given date ----------
+  function todayKey() {
+    var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  function newDay() {
+    var d = new Date(), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), pairs = [];
+    for (var r = 0; r < 3; r++) pairs.push(POOL[(n * 3 + r) % POOL.length]);
+    day = { key: todayKey(), pairs: pairs, round: 0, results: [null, null, null], prior: [], priorNotes: [], priorLinks: 0 };
+  }
+  function startRound(i) {
+    day.round = i;
+    busy = false;
+    state = fresh(day.pairs[i][0], day.pairs[i][1], "game");
+    timeLeft = ROUND_MS; lastTick = performance.now();
+    setStatus("", "");
+    render(true);
+  }
+  function nextRound() {
+    day.prior = day.prior.concat(state.nodes);
+    day.priorNotes = day.priorNotes.concat([""], state.links.map(function (l) { return l.reason || ""; }));
+    day.priorLinks += state.links.length;
+    if (day.round < 2) { startRound(day.round + 1); return; }
+    state.screen = "results";
+    try { localStorage.setItem(STORE, JSON.stringify({ key: day.key, results: day.results })); } catch (e) {}
+    render();
+  }
+  function roundValue(r) { return r === "x" ? TIMEOUT_POINTS : (r || 0); }
+  function points(s) { return steps(s) * STEP_POINTS; }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ","); }
+  function total() {
+    var sum = 0;
+    for (var i = 0; i < 3; i++) {
+      if (day.results[i] !== null) sum += roundValue(day.results[i]);
+      else if (i === day.round && state.screen === "game") sum += points(state);
+    }
+    return sum;
+  }
+  function begin() {
+    newDay();
+    try {
+      var saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (saved && saved.key === day.key && Array.isArray(saved.results) && saved.results.length === 3) {
+        day.results = saved.results; day.round = 2; state.screen = "results"; render(); return;
+      }
+    } catch (e) {}
+    startRound(0);
+  }
+  function playAgain() {
+    try { localStorage.removeItem(STORE); } catch (e) {}
+    newDay(); startRound(0);
+  }
+
+  // ---------- Timer: runs only while it is your move ----------
+  function timeText(ms) { var s = Math.ceil(Math.max(0, ms) / 1000); return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+  function showTimer() {
+    var t = document.getElementById("timer");
+    t.textContent = timeText(timeLeft);
+    t.classList.toggle("low", timeLeft <= 10000 && state.screen === "game" && !state.done);
+  }
+  setInterval(function () {
+    var now = performance.now(), dt = now - lastTick; lastTick = now;
+    if (!state || state.screen !== "game" || state.done || busy || judgeState !== "ready") return;
+    timeLeft -= Math.min(dt, 1000);
+    if (timeLeft <= 0) {
+      timeLeft = 0; state.done = true; state.timedOut = true;
+      day.results[day.round] = "x";
+      render();
+    } else showTimer();
+  }, 200);
+
+  // ---------- Judge ----------
+  function judge(from, to, target) {
+    // lower-cased so the same link from any player hits the same cached ruling
+    var url = "/api/judge?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to.toLowerCase().replace(/\s+/g, " ")) + "&target=" + encodeURIComponent(target);
+    return fetch(url).then(function (r) {
+      if (r.status === 429) throw { code: "rate_limited" };
+      if (!r.ok) throw { code: "unavailable" };
+      return r.json();
+    }).then(function (v) {
+      if (!v || typeof v !== "object") throw new Error("bad verdict");
+      var reason = typeof v.reason === "string" ? v.reason.slice(0, 220) : "";
+      var canonical = typeof v.canonical === "string" && v.canonical.trim() && v.canonical.length <= 70 ? v.canonical.trim() : to;
+      return { valid: v.valid === true, reason: reason, canonical: canonical, isTarget: v.is_target === true };
+    });
+  }
+
+  function submit(raw) {
+    if (busy || state.done || judgeState !== "ready") return;
+    var to = String(raw || "").trim().slice(0, 80);
+    if (!to) { render(true); return; }
+    var key = norm(to);
+    if (state.nodes.some(function (n) { return norm(n) === key; })) {
+      setStatus("Already in your chain.", "bad"); render(true, to); return;
+    }
+    var from = state.nodes[state.nodes.length - 1];
+    busy = true;
+    setStatus("Checking…", "busy");
+    render(false, to);
+    judge(from, to, state.end).then(function (v) {
+      busy = false;
+      if (!v.valid) {
+        state.misses.push({ name: to });
+        setStatus("No link, +1 step. " + v.reason, "bad");
+      } else {
+        var hitTarget = v.isTarget || norm(to) === norm(state.end) || norm(v.canonical) === norm(state.end);
+        state.nodes.push(hitTarget ? state.end : v.canonical);
+        state.links.push({ reason: v.reason });
+        state.done = hitTarget;
+        setStatus("", "");
+      }
+      render(true);
+    }).catch(function (e) {
+      busy = false;
+      var code = e && e.code;
+      if (code === "rate_limited") setStatus("Judge is busy. Try again in a moment.", "bad");
+      else setStatus("No answer. Try again.", "bad");
+      render(true, to);
+    });
+  }
+  function setStatus(text, kind) { statusMsg = { text: text, kind: kind || "" }; }
+
+
+
+  // ---------- Render ----------
+  function render(refocus, keepText) {
+    var title = state.screen === "title", results = state.screen === "results";
+    document.getElementById("top").hidden = title;
+    document.getElementById("score").hidden = title;
+
+    if (state.screen === "game" && state.done && day.results[day.round] === null) day.results[day.round] = points(state);
+
+    // clouds: the title cloud, everything climbed earlier today, then this connection
+    var labels = [""], notes = [""];
+    if (!title) {
+      labels = labels.concat(day.prior); notes = notes.concat(day.priorNotes);
+      if (results) { labels.push(" "); notes.push(""); }
+      else {
+        labels = labels.concat(state.nodes);
+        notes = notes.concat([""], state.links.map(function (l) { return l.reason || ""; }));
+      }
+    }
+    sky.setClouds(labels, notes);
+    sky.setTarget(title ? 0 : (day.priorLinks + (results ? 0 : state.links.length)) * LIFT);
+
+    var panel = document.getElementById("panel");
+    panel.textContent = "";
+    // fade the controls in only when a new cloud is forming under them
+    var key = labels.length + "|" + labels[labels.length - 1];
+    panel.classList.remove("pop");
+    if (key !== shownKey) { void panel.offsetWidth; panel.classList.add("pop"); shownKey = key; }
+
+    if (title) {
+      panel.appendChild(el("span", "logo", "Stratus"));
+      var b = el("button", "begin", "Begin game");
+      b.type = "button";
+      b.addEventListener("click", begin);
+      panel.appendChild(b);
+      document.getElementById("chain").hidden = true;
+      return;
+    }
+
+    if (results) {
+      panel.appendChild(el("h2", "name", "Today: " + fmt(total())));
+      var list = el("ol", "recap");
+      day.pairs.forEach(function (pr, i) {
+        var li = el("li"), r = day.results[i];
+        li.appendChild(el("span", null, pr[0] + " → " + pr[1]));
+        li.appendChild(el("b", r === "x" ? "miss" : "", r === "x" ? "✕ " + fmt(TIMEOUT_POINTS) : fmt(r || 0)));
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
+      panel.appendChild(el("p", "status", "Lower is better. Three new connections tomorrow."));
+      if (/[?&]dev\b/.test(location.search)) {   // replaying is for testing only
+        var again = el("button", "ghost", "Play again");
+        again.type = "button";
+        again.addEventListener("click", playAgain);
+        panel.appendChild(again);
+      }
+    } else {
+      var last = state.nodes.length - 1, here = state.nodes[last];
+      var reached = state.done && !state.timedOut;
+      panel.appendChild(el("h2", "name" + (reached ? " reached" : state.timedOut ? " missed" : ""), state.timedOut ? "Time's up" : here));
+      var why = !state.timedOut && last > 0 && state.links[last - 1] ? state.links[last - 1].reason : "";
+      if (why) panel.appendChild(el("p", "why", why));
+
+      if (!state.done) {
+        var form = el("form");
+        var label = el("label", "sr", "Next idea after " + here);
+        label.htmlFor = "nextInput";
+        var input = el("input");
+        input.type = "text"; input.id = "nextInput"; input.maxLength = 80; input.autocomplete = "off";
+        input.placeholder = "Next idea…";
+        if (keepText) input.value = keepText;
+        var add = el("button", null, "Add");
+        add.type = "submit";
+        var finish = el("button", "ghost", "Finish");
+        finish.type = "button";
+        finish.title = "Link " + here + " straight to " + state.end;
+        var locked = busy || judgeState !== "ready";
+        input.disabled = add.disabled = finish.disabled = locked;
+        form.appendChild(label); form.appendChild(input); form.appendChild(add); form.appendChild(finish);
+        form.addEventListener("submit", function (e) { e.preventDefault(); submit(input.value); });
+        finish.addEventListener("click", function () { submit(state.end); });
+        panel.appendChild(form);
+
+        var text = statusMsg.text, kind = statusMsg.kind;
+        if (judgeState === "connecting") { text = "Connecting…"; kind = "busy"; }
+        panel.appendChild(el("p", "status " + kind, text));
+
+        if (state.nodes.length > 1) {
+          var undo = el("button", "ghost small", "Undo");
+          undo.type = "button"; undo.disabled = busy;
+          undo.addEventListener("click", function () {
+            state.nodes.pop(); state.links.pop(); setStatus("", ""); render(true);
+          });
+          panel.appendChild(undo);
+        }
+        if (refocus && !locked) input.focus();
+      } else {
+        panel.appendChild(el("p", "status", reached
+          ? "Reached in " + stepsText(steps(state)) + ": " + fmt(points(state))
+          : "You did not reach " + state.end + ". That counts as " + fmt(TIMEOUT_POINTS) + "."));
+        var next = el("button", null, day.round < 2 ? "Next connection" : "See today's score");
+        next.type = "button";
+        next.addEventListener("click", nextRound);
+        panel.appendChild(next);
+        if (refocus) next.focus();
+      }
+    }
+
+    // top bar, score panel, trail
+    document.getElementById("goal").hidden = results;
+    document.getElementById("goal").textContent = "→ " + state.end;
+    var rounds = document.getElementById("rounds");
+    rounds.textContent = "";
+    for (var i = 0; i < 3; i++) {
+      var r = day.results[i], live = !results && i === day.round;
+      var li = el("li", (live ? "on" : "") + (r === "x" ? " miss" : ""));
+      li.appendChild(el("span", null, String(i + 1)));
+      li.appendChild(el("b", null, r === "x" ? "✕" : r !== null ? fmt(r) : live ? fmt(points(state)) : "–"));
+      rounds.appendChild(li);
+    }
+    document.getElementById("total").textContent = fmt(total());
+    document.getElementById("timer").hidden = results;
+    showTimer();
+    var chain = document.getElementById("chain");
+    chain.hidden = results;
+    chain.textContent = "";
+    if (!results) state.nodes.forEach(function (n, i) {
+      var li = el("li", "mini" + (i === state.nodes.length - 1 && !state.timedOut ? " now" : ""));
+      li.appendChild(el("span", null, n));
+      li.style.animationDelay = (-i * 1.3) + "s";
+      chain.appendChild(li);
+    });
+  }
+
+  // ---------- Sky ----------
+  var sky = (function () {
+    var cv = document.getElementById("sky"), ctx = cv.getContext("2d");
+    var W = 0, H = 0, shown = 0, target = 0, raf = 0;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var t0 = performance.now();
+
+    function rnd(seed) { var x = Math.sin(seed * 127.1) * 43758.5453; return x - Math.floor(x); }
+    var clouds = [], birds = [], planes = [], sats = [], stars = [], i;
+    for (i = 0; i < 16; i++) clouds.push({ x: rnd(i + 1), y: rnd(i + 31), s: .55 + rnd(i + 61) * 1.1, v: 16 + rnd(i + 91) * 30, d: .5 + rnd(i + 121) * .9 });
+    for (i = 0; i < 7; i++) birds.push({ x: rnd(i + 201), y: .12 + rnd(i + 231) * .55, v: 38 + rnd(i + 261) * 40, p: rnd(i + 291) * 6, dir: i % 3 ? 1 : -1, s: .7 + rnd(i + 311) * .7 });
+    planes.push({ period: 26, offset: 4, id: 1 }, { period: 43, offset: 30, id: 2 });
+    for (i = 0; i < 4; i++) sats.push({ x: rnd(i + 501), y: .12 + rnd(i + 531) * .7, v: 10 + rnd(i + 561) * 14, dir: i % 2 ? 1 : -1, r: rnd(i + 591) * 6, s: .9 + rnd(i + 611) * .7 });
+    for (i = 0; i < 140; i++) stars.push({ x: rnd(i + 701), y: rnd(i + 901), r: .5 + rnd(i + 1101) * 1.3, p: rnd(i + 1301) * 6 });
+
+    var STOPS = [ // sky colours by height: [h, top, bottom]
+      [0, [124, 196, 245], [214, 240, 255]],
+      [.4, [60, 140, 224], [160, 210, 247]],
+      [.75, [22, 50, 110], [84, 146, 214]],
+      [1, [5, 7, 18], [14, 22, 52]]
+    ];
+    function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+    function rgb(c) { return "rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")"; }
+    function ramp(v, a, b) { return Math.min(1, Math.max(0, (v - a) / (b - a))); }
+    function wrap(v, span) { return ((v % span) + span) % span; }
+
+    function resize() {
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (still) draw(0);
+    }
+
+    function drawCloud(x, y, s, alpha, flat) {
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(s, s * flat);
+      ctx.globalAlpha = alpha; ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      var b = [[-70, 10, 22], [-46, -4, 30], [-14, -22, 36], [24, -26, 40], [60, -8, 32], [88, 10, 22], [-20, 14, 30], [16, 16, 32], [52, 16, 26]];
+      for (var k = 0; k < b.length; k++) { ctx.moveTo(b[k][0] + b[k][2], b[k][1]); ctx.arc(b[k][0], b[k][1], b[k][2], 0, 6.2832); }
+      ctx.fill();
+      ctx.restore();
+    }
+    function drawBird(x, y, s, flap, alpha) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.globalAlpha = alpha; ctx.strokeStyle = "#22384f"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+      var w = 6 + flap * 7;
+      ctx.beginPath();
+      ctx.moveTo(-14, -w); ctx.quadraticCurveTo(-6, -w - 4, 0, 0); ctx.quadraticCurveTo(6, -w - 4, 14, -w);
+      ctx.stroke(); ctx.restore();
+    }
+    function drawPlane(x, y, s, dir, alpha, trail) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(dir * s, s); ctx.globalAlpha = alpha;
+      // contrail: widens and fades behind the tail
+      var g = ctx.createLinearGradient(-60 - trail, 0, -58, 0);
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,.9)");
+      ctx.fillStyle = g; ctx.beginPath();
+      ctx.moveTo(-58, -1.5); ctx.lineTo(-60 - trail, -9); ctx.lineTo(-60 - trail, 9); ctx.lineTo(-58, 2.5); ctx.fill();
+      // far wing and stabiliser
+      ctx.fillStyle = "#c3cedb";
+      ctx.beginPath(); ctx.moveTo(16, -4); ctx.lineTo(-4, -17); ctx.lineTo(-11, -17); ctx.lineTo(0, -4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-44, -3); ctx.lineTo(-58, -10); ctx.lineTo(-63, -10); ctx.lineTo(-54, -3); ctx.fill();
+      // tail fin
+      ctx.fillStyle = "#143f78";
+      ctx.beginPath(); ctx.moveTo(-34, -7); ctx.lineTo(-56, -30); ctx.lineTo(-46, -30); ctx.lineTo(-20, -7); ctx.fill();
+      // fuselage
+      ctx.fillStyle = "#f7f9fc";
+      ctx.beginPath(); ctx.moveTo(54, 1);
+      ctx.bezierCurveTo(50, -6, 34, -8, 14, -8); ctx.lineTo(-40, -8);
+      ctx.bezierCurveTo(-52, -7, -60, -4, -62, -2); ctx.bezierCurveTo(-54, 3, -44, 6, -34, 7);
+      ctx.lineTo(22, 7); ctx.bezierCurveTo(40, 7, 51, 5, 54, 1); ctx.fill();
+      // belly shade, cheatline, windows, cockpit
+      ctx.fillStyle = "#dde4ec";
+      ctx.beginPath(); ctx.moveTo(-50, 3); ctx.lineTo(48, 3); ctx.bezierCurveTo(44, 6, 34, 7, 22, 7); ctx.lineTo(-34, 7); ctx.bezierCurveTo(-42, 6, -47, 5, -50, 3); ctx.fill();
+      ctx.strokeStyle = "#2f86d6"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(46, 0); ctx.stroke();
+      ctx.fillStyle = "#5d7890";
+      for (var wx = -34; wx <= 32; wx += 5) { ctx.beginPath(); ctx.arc(wx, -3.6, .95, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = "#22384f";
+      ctx.beginPath(); ctx.moveTo(40, -5.2); ctx.lineTo(47, -2.6); ctx.lineTo(40, -2.2); ctx.fill();
+      // near wing with engine
+      ctx.fillStyle = "#aab7c6";
+      ctx.beginPath(); ctx.ellipse(2, 13, 9, 3.6, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = "#22384f"; ctx.beginPath(); ctx.ellipse(10, 13, 1.6, 3, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = "#e6ecf3";
+      ctx.beginPath(); ctx.moveTo(20, 3); ctx.lineTo(-16, 25); ctx.lineTo(-25, 25); ctx.lineTo(-4, 3); ctx.fill();
+      // near stabiliser
+      ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-60, 7); ctx.lineTo(-65, 7); ctx.lineTo(-52, 0); ctx.fill();
+      ctx.restore();
+    }
+    function drawSat(x, y, s, rot, alpha) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s); ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#3d6fd8"; ctx.fillRect(-34, -5, 22, 10); ctx.fillRect(12, -5, 22, 10);
+      ctx.strokeStyle = "#9db8f0"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-23, -5); ctx.lineTo(-23, 5); ctx.moveTo(23, -5); ctx.lineTo(23, 5); ctx.stroke();
+      ctx.fillStyle = "#d5dbe8"; ctx.fillRect(-10, -7, 20, 14);
+      ctx.strokeStyle = "#d5dbe8"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(0, -16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -18, 3, 0, 6.2832); ctx.fillStyle = "#f0c14b"; ctx.fill();
+      ctx.restore();
+    }
+
+    function draw(t) {
+      var h = shown / SPACE_AT, k, a, b, c;
+      for (k = 0; k < STOPS.length - 2 && h > STOPS[k + 1][0]; k++) {}
+      a = STOPS[k]; b = STOPS[k + 1];
+      c = ramp(h, a[0], b[0]);
+      var g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, rgb(mix(a[1], b[1], c))); g.addColorStop(1, rgb(mix(a[2], b[2], c)));
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var scroll = shown * 46; // pixels the world has dropped below you
+
+      var starA = ramp(h, .7, 1);
+      if (starA > 0) {
+        ctx.fillStyle = "#fff";
+        stars.forEach(function (s) {
+          ctx.globalAlpha = starA * (.55 + .45 * Math.sin(t * 1.5 + s.p));
+          ctx.beginPath(); ctx.arc(s.x * W, wrap(s.y * H + scroll * .05, H), s.r, 0, 6.2832); ctx.fill();
+        });
+      }
+      var satA = ramp(h, .88, 1.02);
+      if (satA > 0) sats.forEach(function (s) {
+        var x = wrap(s.x * (W + 160) + s.dir * t * s.v, W + 160) - 80;
+        drawSat(x, s.y * H + Math.sin(t * .4 + s.r) * 8, s.s, s.r + t * .08 * s.dir, satA);
+      });
+
+      // Clouds: full low down, thinner and flatter with height, gone by the edge of space
+      var cloudA = 1 - ramp(h, .5, .97), flat = 1 - .65 * ramp(h, .35, .95);
+      if (cloudA > 0) clouds.forEach(function (cl) {
+        var x = wrap(cl.x * (W + 400) + t * cl.v, W + 400) - 200;
+        var y = wrap(cl.y * (H + 240) + scroll * cl.d, H + 240) - 120;
+        drawCloud(x, y, cl.s, cloudA * (.35 + .3 * (cl.d - .5)), flat);
+      });
+
+      var planeA = ramp(h, .3, .42) * (1 - ramp(h, .72, .88));
+      if (planeA > 0) planes.forEach(function (p) {
+        // each pass gets its own speed, height, size and direction; the rest of the period is empty sky
+        var tt = t + p.offset, pass = Math.floor(tt / p.period), tau = tt - pass * p.period, seed = pass * 13 + p.id * 101;
+        var cross = 7 + rnd(seed + 1) * 14, span = W + 1300, k = tau / cross;
+        if (k > 1) return;
+        var dir = rnd(seed + 2) < .5 ? -1 : 1, fast = 1 - (cross - 7) / 14;
+        var x = dir > 0 ? -200 + span * k : W + 200 - span * k;
+        var band = rnd(seed + 3), py = band < .5 ? .07 + band * .2 : .8 + (band - .5) * .22;
+        drawPlane(x, py * H, .85 + rnd(seed + 4) * .7, dir, planeA, 300 + fast * 420);
+      });
+      var birdA = 1 - ramp(h, .33, .48);
+      if (birdA > 0) birds.forEach(function (bd) {
+        var x = wrap(bd.x * (W + 120) + bd.dir * t * bd.v, W + 120) - 60;
+        drawBird(x, bd.y * H + Math.sin(t * 1.3 + bd.p) * 10, bd.s, Math.sin(t * 9 + bd.p), birdA);
+      });
+
+      // Ground: rolling hills that fall away as you climb
+      var gy = H - 70 + scroll * 1.6;
+      if (gy < H + 60) {
+        ctx.globalAlpha = 1;
+        [["#8fd48a", 0, 26, .008], ["#5fb86a", 26, 18, .013]].forEach(function (hill) {
+          ctx.fillStyle = hill[0]; ctx.beginPath(); ctx.moveTo(0, H);
+          for (var x = 0; x <= W + 20; x += 20) ctx.lineTo(x, gy + hill[1] + Math.sin(x * hill[3] + hill[1]) * hill[2]);
+          ctx.lineTo(W, H); ctx.fill();
+        });
+      }
+      drawIdeas(t);
+      ctx.globalAlpha = 1;
+    }
+
+    // Idea clouds: each is a swarm of circles that flows in place. A new one gathers from the screen
+    // edges while the camera climbs and leaves the previous one below.
+    var ideas = [], cam = 0, camTarget = 0;
+    function makeIdea(label, seed, fromBelow) {
+      var parts = [], k, n = 46;
+      for (k = 0; k < 7; k++) parts.push({
+        core: true, u: (k - 3) / 3 * .33, v: (rnd(seed + k) - .5) * .1, r: .34 + rnd(seed + k + 9) * .06,
+        ph: rnd(seed + k + 17) * 6.28, side: k % 2 ? 1 : -1, sy: rnd(seed + k + 23) - .5, far: rnd(seed + k + 27), delay: rnd(seed + k + 29) * .35
+      });
+      for (k = 0; k < n; k++) parts.push({
+        core: false, a: k / n * 6.2832 + rnd(seed + k + 40) * .2, d: .78 + rnd(seed + k + 90) * .24, r: .15 + rnd(seed + k + 140) * .14,
+        ph: rnd(seed + k + 190) * 6.28, side: rnd(seed + k + 240) < .5 ? -1 : 1, sy: rnd(seed + k + 290) - .5, far: rnd(seed + k + 320), delay: rnd(seed + k + 340) * .8
+      });
+      return { label: label, parts: parts, born: still ? -99 : (performance.now() - t0) / 1000, below: !!fromBelow };
+    }
+    function setClouds(labels, notes) {
+      var k = 0;
+      while (k < ideas.length && k < labels.length && ideas[k].label === labels[k]) k++;
+      ideas.length = k;
+      for (; k < labels.length; k++) ideas.push(makeIdea(labels[k], k * 53 + labels[k].length * 7 + 1, k === 0));
+      for (k = 0; k < ideas.length; k++) ideas[k].note = (notes && notes[k]) || "";
+      camTarget = ideas.length - 1;
+      if (still) { cam = camTarget; draw(0); }
+    }
+    function blob(pts, dy, fill) {
+      ctx.fillStyle = fill; ctx.beginPath();
+      for (var k = 0; k < pts.length; k++) { ctx.moveTo(pts[k][0] + pts[k][2], pts[k][1] + dy); ctx.arc(pts[k][0], pts[k][1] + dy, pts[k][2], 0, 6.2832); }
+      ctx.fill();
+    }
+    function drawIdeas(t) {
+      if (!ideas.length) return;
+      var side = W >= 760 ? 166 : 0, left = W >= 1000 ? 160 : 0, cx = left + (W - left - side) / 2;
+      var cw = Math.min((W - left - side) * .86, 940), ch = Math.min(H * .42, Math.max(cw * .5, 230), 440), gap = H * .74;
+      for (var i = 0; i < ideas.length; i++) {
+        var cy = H / 2 + (cam - i) * gap;
+        if (cy > H + ch * 1.3 || cy < -ch * 1.3) continue;
+        var idea = ideas[i], pts = [];
+        for (var k = 0; k < idea.parts.length; k++) {
+          var p = idea.parts[k], hx, hy, r;
+          if (p.core) {
+            hx = p.u * cw + Math.sin(t * .5 + p.ph) * ch * .025;
+            hy = p.v * ch + Math.cos(t * .45 + p.ph) * ch * .025;
+            r = p.r * ch * (1 + .04 * Math.sin(t * .8 + p.ph));
+          } else {
+            var ang = p.a + t * .07;
+            hx = Math.cos(ang) * cw * .39 * p.d + Math.sin(t * .7 + p.ph) * ch * .035;
+            hy = Math.sin(ang) * ch * .4 * p.d + Math.cos(t * .6 + p.ph * 1.3) * ch * .035;
+            r = p.r * ch * (1 + .1 * Math.sin(t * .9 + p.ph));
+          }
+          var prog = still ? 1 : Math.min(1, Math.max(0, (t - idea.born - p.delay) / 1.25));
+          if (prog < 1) {
+            var e = 1 - Math.pow(1 - prog, 3), sx, sy;
+            if (idea.below) { sx = hx * 1.6; sy = H * .75 + r + p.far * 200; }
+            else { sx = p.side * (W / 2 + r + 60 + p.far * 260); sy = p.sy * H * .9; }
+            hx = sx + (hx - sx) * e; hy = sy + (hy - sy) * e;
+          }
+          pts.push([cx + hx, cy + hy, r]);
+        }
+        ctx.globalAlpha = 1;
+        blob(pts, 18, "rgba(23,50,77,.12)");
+        blob(pts, 0, "#fff");
+        if (idea.label && i !== ideas.length - 1) {
+          ctx.fillStyle = "#17324d"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.font = "900 " + Math.round(Math.max(24, Math.min(44, cw * .05))) + "px Nunito, 'Trebuchet MS', sans-serif";
+          var lines = [], words = idea.note ? idea.note.split(/\s+/) : [], line = "", noteSize = Math.round(Math.max(14, Math.min(18, cw * .02)));
+          var labelFont = ctx.font;
+          ctx.font = "600 " + noteSize + "px Nunito, 'Trebuchet MS', sans-serif";
+          for (var w = 0; w < words.length; w++) {
+            var tryLine = line ? line + " " + words[w] : words[w];
+            if (line && ctx.measureText(tryLine).width > cw * .5) { lines.push(line); line = words[w]; } else line = tryLine;
+          }
+          if (line) lines.push(line);
+          lines = lines.slice(0, 3);
+          var block = lines.length * noteSize * 1.35, top = cy - block / 2;
+          ctx.font = labelFont;
+          ctx.fillText(idea.label, cx, top - 6, cw * .7);
+          ctx.font = "600 " + noteSize + "px Nunito, 'Trebuchet MS', sans-serif";
+          for (var n = 0; n < lines.length; n++) ctx.fillText(lines[n], cx, top + 30 + n * noteSize * 1.35, cw * .6);
+        }
+      }
+    }
+
+    function frame(now) {
+      cam += (camTarget - cam) * .055;
+      if (Math.abs(camTarget - cam) < .001) cam = camTarget;
+      shown += (target - shown) * .04;
+      if (Math.abs(target - shown) < .01) shown = target;
+      draw((now - t0) / 1000);
+      raf = requestAnimationFrame(frame);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+    if (!still) raf = requestAnimationFrame(frame);
+
+    return {
+      setClouds: setClouds,
+      setTarget: function (units) {
+        target = Math.min(units, SPACE_AT * 1.05);
+        if (still) { shown = target; draw(0); }
+      }
+    };
+  })();
+
+
+
+
+  // ---------- Controls ----------
+  // (the sky block above ends here; nothing else to wire up)
+
+  // ---------- Boot: every load opens on the title screen ----------
+  newDay();
+  state = fresh(day.pairs[0][0], day.pairs[0][1], "title");
+  render();
+  judgeState = "ready";
+  render();
+})();
+</script>
+</body>
+</html>

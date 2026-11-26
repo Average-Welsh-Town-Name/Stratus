@@ -1,0 +1,7 @@
+{
+  "name": "stratus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stratus: connect two ideas, one AI-judged link at a time.",
+  "engines": { "node": ">=18" }
+}
