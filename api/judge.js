@@ -34,9 +34,21 @@ const RULES = [
   "",
   "Also decide whether TO refers to the same thing as the FINAL TARGET (allow spelling and naming variants).",
   "",
-  "Reply with JSON only, no prose and no code fence:",
-  '{"valid": true|false, "reason": "one sentence, at most 20 words: the specific connection, or what makes the link too vague", "canonical": "cleaned-up name of TO", "is_target": true|false}'
+  "Reply with JSON only, no prose and no code fence, with the fields in this order:",
+  '{"reason": "one sentence, at most 20 words: the specific connection, or what makes the link too vague", "valid": true|false, "canonical": "cleaned-up name of TO", "is_target": true|false}'
 ].join("\n");
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    reason: { type: "string" },
+    valid: { type: "boolean" },
+    canonical: { type: "string" },
+    is_target: { type: "boolean" }
+  },
+  required: ["reason", "valid", "canonical", "is_target"],
+  additionalProperties: false
+};
 
 const memo = new Map();   // rulings already made by this server instance
 const hits = new Map();   // ip -> [timestamps]
@@ -81,37 +93,50 @@ module.exports = async function handler(req, res) {
 
   if (!process.env.ANTHROPIC_API_KEY) return fail(res, 500, "judge_not_configured");
 
-  let text;
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 200,
-        system: RULES,
-        messages: [{
-          role: "user",
-          content: "FROM: " + JSON.stringify(from) + "\nTO: " + JSON.stringify(to) + "\nFINAL TARGET OF THE GAME: " + JSON.stringify(target)
-        }]
-      })
-    });
-    if (r.status === 429 || r.status === 529) return fail(res, 429, "rate_limited");
-    if (!r.ok) { console.error("judge upstream", r.status, await r.text()); return fail(res, 502, "judge_unavailable"); }
-    const data = await r.json();
-    text = (data.content || []).map((b) => b.text || "").join("");
-  } catch (e) {
-    console.error("judge error", e);
-    return fail(res, 502, "judge_unavailable");
-  }
+  const userTurn = "FROM: " + JSON.stringify(from) + "\nTO: " + JSON.stringify(to) + "\nFINAL TARGET OF THE GAME: " + JSON.stringify(target);
 
-  let v;
-  try { v = JSON.parse((text.match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { v = null; }
-  if (!v || typeof v !== "object") return fail(res, 502, "judge_unreadable");
+  // Preferred request: no up-front thinking (it counts against max_tokens and was cutting answers off),
+  // and a JSON schema so the reply always parses. "reason" comes first so the model explains before it rules.
+  const strict = {
+    model: MODEL,
+    max_tokens: 700,
+    system: RULES,
+    thinking: { type: "disabled" },
+    output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+    messages: [{ role: "user", content: userTurn }]
+  };
+  // Fallback if the API rejects any of those settings: a plain request with plenty of room.
+  const plain = { model: MODEL, max_tokens: 4000, system: RULES, messages: [{ role: "user", content: userTurn }] };
+
+  let v = null, why = "judge_unavailable", status = 502;
+  for (const body of [strict, plain, plain]) {
+    let r;
+    try {
+      r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2026-10-21" },
+        body: JSON.stringify(body)
+      });
+    } catch (e) { console.error("judge network error", e); why = "judge_unreachable"; continue; }
+
+    if (r.status === 429 || r.status === 529) { why = "rate_limited"; status = 429; break; }
+    if (r.status === 401 || r.status === 403) { console.error("judge auth", r.status, await r.text()); why = "bad_api_key"; break; }
+    if (!r.ok) {
+      const detail = await r.text();
+      console.error("judge upstream", r.status, detail);
+      why = r.status === 400 ? "judge_bad_request" : "judge_unavailable";
+      if (r.status === 400 && body === strict) continue;   // settings rejected: let the loop reach the plain request
+      continue;
+    }
+    const data = await r.json();
+    const text = (data.content || []).filter((blk) => blk.type === "text").map((blk) => blk.text || "").join("");
+    try { v = JSON.parse((text.match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) { v = null; }
+    if (v && typeof v === "object" && typeof v.valid === "boolean") break;
+    console.error("judge unreadable", data.stop_reason, text.slice(0, 300));
+    why = data.stop_reason === "max_tokens" ? "judge_cut_off" : "judge_unreadable";
+    v = null;
+  }
+  if (!v) return fail(res, status, why);
 
   const ruling = {
     valid: v.valid === true,

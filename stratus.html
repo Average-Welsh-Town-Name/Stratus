@@ -59,10 +59,18 @@ button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
 
 .top { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height: 1.1; margin: 0; color: #fff; text-shadow: 0 2px 10px rgba(23, 50, 77, .45); }
-.chip { background: #fff; border-radius: 999px; padding: 6px 16px; font-weight: 900; box-shadow: 0 6px 14px rgba(23, 50, 77, .18); overflow-wrap: anywhere; color: var(--line); min-width: 0; }
+/* The destination: the one thing you must always be able to see */
+.goal { position: fixed; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%); max-width: min(92vw, 620px); background: #fff; border-radius: 999px; padding: 8px 34px 11px; box-shadow: 0 8px 20px rgba(23, 50, 77, .22); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.goal span { font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.goal b { font-weight: 900; font-size: clamp(24px, 3.6vw, 38px); line-height: 1.08; color: var(--line); overflow-wrap: anywhere; }
+.hud { display: contents; }
+@media (max-width: 759px) {
+  .hud { position: fixed; z-index: 2; top: 50px; left: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .goal { position: static; transform: none; padding: 6px 26px 9px; border-radius: 26px; }
+}
 
 /* Score: right side on wide screens, a strip under the top bar on phones */
-.score { position: fixed; z-index: 2; right: 16px; top: 50%; transform: translateY(-50%); width: 150px; background: #fff; border-radius: 26px; padding: 16px 16px 14px; box-shadow: 0 10px 24px rgba(23, 50, 77, .2); display: flex; flex-direction: column; gap: 10px; font-variant-numeric: tabular-nums; }
+.score { position: fixed; z-index: 2; right: 16px; top: 50%; transform: translateY(-50%); width: 158px; background: #fff; border-radius: 26px; padding: 16px 16px 14px; box-shadow: 0 10px 24px rgba(23, 50, 77, .2); display: flex; flex-direction: column; gap: 10px; font-variant-numeric: tabular-nums; }
 .timer { font-weight: 900; font-size: 44px; line-height: 1; text-align: center; }
 .timer.low { color: var(--stop); }
 .rounds { list-style: none; margin: 0; padding: 10px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 6px; }
@@ -74,16 +82,32 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
 .sum { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; }
 .sum b { font-weight: 900; font-size: 30px; line-height: 1; }
 @media (max-width: 759px) {
-  .score { top: 58px; left: 12px; right: 12px; width: auto; transform: none; flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 16px; border-radius: 999px; }
+  .score { position: static; width: 100%; transform: none; flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 16px; border-radius: 999px; }
   .timer { font-size: 24px; }
-  .rounds { flex-direction: row; gap: 14px; padding: 0; border: 0; }
-  .rounds li { gap: 5px; }
+  .rounds { flex-direction: row; gap: 10px; padding: 0; border: 0; font-size: 14px; }
+  .rounds li { gap: 4px; }
+  .rounds li span { display: none; }
   .sum { gap: 8px; }
   .sum b { font-size: 22px; }
 }
 
-.bottom { position: fixed; bottom: 0; left: 0; right: 0; z-index: 2; padding: 10px 16px 14px; }
-.trail { margin: 0; color: #fff; font-weight: 800; font-size: 14px; text-shadow: 0 1px 8px rgba(23, 50, 77, .7); text-align: center; overflow-wrap: anywhere; }
+/* The chain so far: little clouds, first idea at the top. Left column on wide screens, a row along the bottom otherwise. */
+.chain { position: fixed; z-index: 2; list-style: none; margin: 0; padding: 14px 4px 4px; left: 12px; right: 12px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 10px; max-height: 30%; overflow: hidden; }
+.mini { position: relative; background: #fff; border-radius: 999px; padding: 5px 14px; font-weight: 800; font-size: 13px; line-height: 1.2; max-width: 150px; text-align: center; overflow-wrap: anywhere; filter: drop-shadow(0 5px 8px rgba(23, 50, 77, .22)); animation: bob 5s ease-in-out infinite alternate; }
+.mini::before, .mini::after { content: ""; position: absolute; z-index: -1; background: #fff; border-radius: 50%; }
+.mini::before { width: 24px; height: 24px; left: 14%; top: -9px; }
+.mini::after { width: 17px; height: 17px; right: 18%; top: -6px; }
+.mini.now { color: var(--line); }
+@keyframes bob { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .mini { animation: none; } }
+@media (min-width: 1000px) {
+  .chain { left: 16px; right: auto; top: 70px; bottom: 16px; width: 150px; max-height: none; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: 18px; }
+  .stage { padding-left: 176px; }
+}
+.recap { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.recap li { display: flex; justify-content: space-between; gap: 12px; text-align: left; }
+.recap b { font-weight: 900; white-space: nowrap; }
+.recap b.miss { color: var(--stop); }
 </style>
 </head>
 <body>
@@ -91,18 +115,21 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
 
 <div class="top" id="top" hidden>
   <h1>Stratus</h1>
-  <div class="chip" id="goal"></div>
 </div>
-
-<aside class="score" id="score" aria-label="Today's score" hidden>
+<div class="hud">
+  <div class="goal" id="goal" hidden><span>Get to</span><b id="goalName"></b></div>
+  <aside class="score" id="score" aria-label="Today's score" hidden>
   <div class="timer" id="timer" role="timer">1:00</div>
   <ol class="rounds" id="rounds"></ol>
   <div class="sum"><span>Score</span><b id="total">0</b></div>
 </aside>
+</div>
+
+
 
 <main class="stage"><div class="panel" id="panel"></div></main>
 
-<div class="bottom"><p class="trail" id="trail" hidden></p></div>
+<ol class="chain" id="chain" aria-label="Your chain so far" hidden></ol>
 
 <script>
 (function () {
@@ -128,8 +155,9 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
   var SPACE_AT = 30;         // sky units at which you reach space
   var LIFT = 2.5;            // sky units gained per accepted link, across the whole day
   var ROUND_MS = 60000;      // one minute per connection
-  var TIMEOUT_STEPS = 10;    // what a timed-out connection adds to the score
-  var STORE = "stratus-day";
+  var STEP_POINTS = 100;     // each step, accepted or rejected, costs this much
+  var TIMEOUT_POINTS = 1000; // what a timed-out connection adds to the score
+  var STORE = "stratus-day-v2";
 
   var day;        // { key, pairs:[3], round, results:[n | "x" | null], prior:[labels], priorNotes:[], priorLinks }
   var state;      // current connection: { screen, start, end, nodes, links:[{reason}], misses:[{name}], done, timedOut }
@@ -180,12 +208,14 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
     try { localStorage.setItem(STORE, JSON.stringify({ key: day.key, results: day.results })); } catch (e) {}
     render();
   }
-  function roundValue(r) { return r === "x" ? TIMEOUT_STEPS : (r || 0); }
+  function roundValue(r) { return r === "x" ? TIMEOUT_POINTS : (r || 0); }
+  function points(s) { return steps(s) * STEP_POINTS; }
+  function fmt(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ","); }
   function total() {
     var sum = 0;
     for (var i = 0; i < 3; i++) {
       if (day.results[i] !== null) sum += roundValue(day.results[i]);
-      else if (i === day.round && state.screen === "game") sum += steps(state);
+      else if (i === day.round && state.screen === "game") sum += points(state);
     }
     return sum;
   }
@@ -323,8 +353,9 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
     var title = state.screen === "title", results = state.screen === "results";
     document.getElementById("top").hidden = title;
     document.getElementById("score").hidden = title;
+    document.getElementById("goal").hidden = title || results;
 
-    if (state.screen === "game" && state.done && day.results[day.round] === null) day.results[day.round] = steps(state);
+    if (state.screen === "game" && state.done && day.results[day.round] === null) day.results[day.round] = points(state);
 
     // clouds: the title cloud, everything climbed earlier today, then this connection
     var labels = [""], notes = [""];
@@ -352,12 +383,20 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
       b.type = "button";
       b.addEventListener("click", begin);
       panel.appendChild(b);
-      document.getElementById("trail").hidden = true;
+      document.getElementById("chain").hidden = true;
       return;
     }
 
     if (results) {
-      panel.appendChild(el("h2", "name", "Today: " + total()));
+      panel.appendChild(el("h2", "name", "Today: " + fmt(total())));
+      var list = el("ol", "recap");
+      day.pairs.forEach(function (pr, i) {
+        var li = el("li"), r = day.results[i];
+        li.appendChild(el("span", null, pr[0] + " → " + pr[1]));
+        li.appendChild(el("b", r === "x" ? "miss" : "", r === "x" ? "✕ " + fmt(TIMEOUT_POINTS) : fmt(r || 0)));
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
       panel.appendChild(el("p", "status", "Lower is better. Three new connections tomorrow."));
       var again = el("button", "ghost", "Play again");
       again.type = "button";
@@ -406,8 +445,8 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
         if (refocus && !locked) input.focus();
       } else {
         panel.appendChild(el("p", "status", reached
-          ? "Reached in " + stepsText(steps(state))
-          : "You did not reach " + state.end + ". That counts as " + TIMEOUT_STEPS + "."));
+          ? "Reached in " + stepsText(steps(state)) + ": " + fmt(points(state))
+          : "You did not reach " + state.end + ". That counts as " + fmt(TIMEOUT_POINTS) + "."));
         var next = el("button", null, day.round < 2 ? "Next connection" : "See today's score");
         next.type = "button";
         next.addEventListener("click", nextRound);
@@ -417,23 +456,28 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
     }
 
     // top bar, score panel, trail
-    document.getElementById("goal").hidden = results;
-    document.getElementById("goal").textContent = "→ " + state.end;
+    document.getElementById("goalName").textContent = state.end;
     var rounds = document.getElementById("rounds");
     rounds.textContent = "";
     for (var i = 0; i < 3; i++) {
       var r = day.results[i], live = !results && i === day.round;
       var li = el("li", (live ? "on" : "") + (r === "x" ? " miss" : ""));
       li.appendChild(el("span", null, String(i + 1)));
-      li.appendChild(el("b", null, r === "x" ? "✕" : r !== null ? String(r) : live ? String(steps(state)) : "–"));
+      li.appendChild(el("b", null, r === "x" ? "✕" : r !== null ? fmt(r) : live ? fmt(points(state)) : "–"));
       rounds.appendChild(li);
     }
-    document.getElementById("total").textContent = String(total());
+    document.getElementById("total").textContent = fmt(total());
     document.getElementById("timer").hidden = results;
     showTimer();
-    var trail = document.getElementById("trail");
-    trail.hidden = results || state.nodes.length < 2;
-    trail.textContent = state.nodes.join(" › ");
+    var chain = document.getElementById("chain");
+    chain.hidden = results;
+    chain.textContent = "";
+    if (!results) state.nodes.forEach(function (n, i) {
+      var li = el("li", "mini" + (i === state.nodes.length - 1 && !state.timedOut ? " now" : ""));
+      li.appendChild(el("span", null, n));
+      li.style.animationDelay = (-i * 1.3) + "s";
+      chain.appendChild(li);
+    });
   }
 
   // ---------- Sky ----------
@@ -632,8 +676,8 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
     }
     function drawIdeas(t) {
       if (!ideas.length) return;
-      var side = W >= 760 ? 166 : 0, cx = (W - side) / 2;
-      var cw = Math.min((W - side) * .86, 940), ch = Math.min(H * .42, Math.max(cw * .5, 230), 440), gap = H * .74;
+      var side = W >= 760 ? 166 : 0, left = W >= 1000 ? 160 : 0, cx = left + (W - left - side) / 2;
+      var cw = Math.min((W - left - side) * .86, 940), ch = Math.min(H * .42, Math.max(cw * .5, 230), 440), gap = H * .74;
       for (var i = 0; i < ideas.length; i++) {
         var cy = H / 2 + (cam - i) * gap;
         if (cy > H + ch * 1.3 || cy < -ch * 1.3) continue;
