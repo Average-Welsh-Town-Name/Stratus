@@ -1,6 +1,6 @@
 # Stratus
 
-Connect two ideas, one AI-judged link at a time. Three connections a day, one minute each.
+Connect two ideas, one AI-judged link at a time. Three connections a day, one minute each. Each accepted link costs 100 points; rejected tries are free; lower is better.
 
 ## What is in this folder
 
@@ -36,4 +36,4 @@ Never put the API key in `index.html` or commit it to the repo.
 - Scores are saved in each player's browser only. There are no accounts and no leaderboard.
 - The daily pairs are the 45 in `POOL` near the top of the script in `index.html`. They repeat every 15 days. Add more there.
 - Add `?dev` to the address to get a "Play again" button for testing.
-- To change the judge's rules, edit `RULES` in `api/judge.js`. Cached rulings keep their old answer until the cache expires.
+- To change the judge's rules, edit `RULES` in `api/judge.js`, then raise `RULES_VERSION` in `index.html` by one so old cached rulings are not reused.

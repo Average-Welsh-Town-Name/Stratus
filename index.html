@@ -156,9 +156,10 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
   var SPACE_AT = 30;         // sky units at which you reach space
   var LIFT = 2.5;            // sky units gained per accepted link, across the whole day
   var ROUND_MS = 60000;      // one minute per connection
-  var STEP_POINTS = 100;     // each step, accepted or rejected, costs this much
+  var STEP_POINTS = 100;     // each accepted link costs this much
   var TIMEOUT_POINTS = 1000; // what a timed-out connection adds to the score
   var STORE = "stratus-day-v2";
+  var RULES_VERSION = 2;     // raise this whenever the judge's rules change, so old cached rulings are not reused
 
   var day;        // { key, pairs:[3], round, results:[n | "x" | null], prior:[labels], priorNotes:[], priorLinks }
   var state;      // current connection: { screen, start, end, nodes, links:[{reason}], misses:[{name}], done, timedOut }
@@ -178,7 +179,7 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
     return n;
   }
   function norm(s) { return String(s).toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, " ").trim(); }
-  function steps(s) { return s.links.length + s.misses.length; }
+  function steps(s) { return s.links.length; }   // rejected tries are free
   function stepsText(n) { return n + (n === 1 ? " step" : " steps"); }
 
   // ---------- The day: three connections, the same for everyone on a given date ----------
@@ -255,7 +256,7 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
   // ---------- Judge ----------
   function judge(from, to, target) {
     // lower-cased so the same link from any player hits the same cached ruling
-    var url = "/api/judge?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to.toLowerCase().replace(/\s+/g, " ")) + "&target=" + encodeURIComponent(target);
+    var url = "/api/judge?v=" + RULES_VERSION + "&from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to.toLowerCase().replace(/\s+/g, " ")) + "&target=" + encodeURIComponent(target);
     function ask(triesLeft) {
       return fetch(url).then(function (r) {
         if (r.status === 429) throw { code: "rate_limited" };
@@ -291,7 +292,7 @@ h1 { font-family: var(--script); font-weight: 400; font-size: 30px; line-height:
       busy = false;
       if (!v.valid) {
         state.misses.push({ name: to });
-        setStatus("No link, +1 step. " + v.reason, "bad");
+        setStatus("No link. " + v.reason, "bad");
       } else {
         var hitTarget = v.isTarget || norm(to) === norm(state.end) || norm(v.canonical) === norm(state.end);
         state.nodes.push(hitTarget ? state.end : v.canonical);
